@@ -9,6 +9,7 @@ NOTES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
 def detect_pitch(samples, rate):
+    # Skip silence and clips that are too short to estimate a period.
     x = np.asarray(samples, dtype=np.float64)
     if len(x) < rate // 35:
         return None
@@ -28,11 +29,13 @@ def detect_pitch(samples, rate):
     d = np.maximum(sq[n] + sq[n + lags] - sq[lags] - 2 * ac, 0)
     score = np.ones_like(d)
     score[1:] = d[1:] * lags[1:] / np.maximum(np.cumsum(d[1:]), 1e-12)
+    # Pick the first strong minimum rather than a later octave.
     for i in range(min_lag, max_lag):
         if score[i] < 0.16:
             while i < max_lag and score[i + 1] < score[i]:
                 i += 1
             lag = float(i)
+            # Interpolate around the minimum for fractional-sample accuracy.
             if i < max_lag:
                 a, b, c = score[i - 1 : i + 2]
                 denom = a - 2 * b + c
@@ -42,6 +45,7 @@ def detect_pitch(samples, rate):
     return None
 
 
+# Convert frequency to the nearest MIDI note (A4 = 440 Hz).
 def note_from_pitch(hz):
     n = round(69 + 12 * math.log2(hz / 440.0))
     return NOTES[n % 12] + str(n // 12 - 1)
@@ -74,6 +78,7 @@ def tune(samples, rate, strength=1.0, retune_ms=0):
     if not count:
         return original.copy()
 
+    # Build a replacement pitch curve from the voiced points.
     corrected_pitch = call("Create PitchTier", "corrected", 0, len(original) / rate)
     last_time = -1.0
     offset = 0.0
@@ -83,10 +88,13 @@ def tune(samples, rate, strength=1.0, retune_ms=0):
         if not 65 <= hz <= 650:
             continue
 
+        # Work in octaves so the correction is proportional to pitch.
         desired = strength * math.log2(target_pitch(hz) / hz)
+        # Reset smoothing after a gap in the detected pitch.
         if t - last_time > 0.035:
             offset = 0.0
         dt = min(0.02, t - last_time)
+        # Retune time smooths the pitch offset between adjacent frames.
         alpha = 1.0 if retune_ms == 0 else 1 - math.exp(-1000 * dt / retune_ms)
         offset += alpha * (desired - offset)
         call(corrected_pitch, "Add point", t, hz * 2**offset)
@@ -99,6 +107,7 @@ def tune(samples, rate, strength=1.0, retune_ms=0):
     call([manipulation, corrected_pitch], "Replace pitch tier")
     result = call(manipulation, "Get resynthesis (overlap-add)").values[0]
     output = original.copy()
+    # Keep the exported take the same length as the original.
     length = min(len(result), len(output))
     if not np.all(np.isfinite(result)):
         raise RuntimeError(
@@ -136,6 +145,7 @@ def show_notes(audio, rate):
         hz = detect_pitch(audio[center - size // 2 : center + size // 2], rate)
         if hz is not None:
             pitches.append((note_from_pitch(hz), hz))
+    # Combine consecutive readings of the same note for the CLI summary.
     groups = []
     for label, hz in pitches:
         if not groups or groups[-1][0] != label:
@@ -246,6 +256,7 @@ def gui():
     from tkinter import filedialog, messagebox
     import sounddevice as sd
 
+    # Window setup and shared app state.
     root = tk.Tk()
     root.title("JRYTune")
     root.geometry("960x560")
@@ -494,6 +505,7 @@ def gui():
     controls.grid_columnconfigure(1, weight=2, uniform="knob")
     controls.grid_columnconfigure(2, weight=1, uniform="knob")
 
+    # Both controls use the same drawing and drag logic.
     def create_knob(index, title, variable, maximum, unit, note):
         canvas = tk.Canvas(
             controls,
@@ -601,6 +613,7 @@ def gui():
             if math.hypot(e.x - cx, e.y - cy) < r * 0.12:
                 return
             angle = math.degrees(math.atan2(e.y - cy, e.x - cx))
+            # Wrap the angle so dragging across 180 degrees stays smooth.
             delta = (angle - drag[0] + 180) % 360 - 180
             drag[0] = angle
             drag[1] = max(0, min(maximum, drag[1] + delta * maximum / 270))
@@ -645,6 +658,7 @@ def gui():
             cx - r, cy - r, cx + r, cy + r, fill="#1e2226", outline="#101214", width=2
         )
         hz = current_pitch
+        # Distance from the nearest note in cents (100 cents = one semitone).
         cents = 0 if hz is None else 1200 * math.log2(hz / target_pitch(hz))
         mark = int(round((max(-50, min(50, cents)) + 50) / 2.5))
         for i in range(41):
@@ -781,6 +795,7 @@ def gui():
             frames = []
             rate = int(sd.query_devices(kind="input")["default_samplerate"])
 
+            # Copy audio blocks here; pitch detection runs outside the callback.
             def callback(indata, count, timing, flags):
                 frames.append(indata[:, 0].copy())
 
@@ -910,6 +925,7 @@ def gui():
             playback_position
         if busy or stream is not None:
             return
+        # A change to either knob makes the previous render stale.
         if selected_after and rendered_settings != (strength.get(), retune.get()):
             messagebox.showinfo(
                 "Tune first", "Click Tune to apply the current settings."
@@ -941,6 +957,7 @@ def gui():
 
             def refresh():
                 nonlocal current_pitch, playing, playback_position
+                # Ignore callbacks left over from a stopped track.
                 if token != play_token:
                     return
                 i = play_start_index + int((time.monotonic() - play_started) * rate)
@@ -995,6 +1012,7 @@ def gui():
         data = track()
         if busy or stream is not None or data is None:
             return
+        # Pause while dragging, then resume only if playback was active.
         if new:
             resume_after_scrub = playing
             if playing:
@@ -1026,6 +1044,7 @@ def gui():
         status.set("Tuning…")
         tune_btn.config(state="disabled")
 
+        # Run the pitch engine off the GUI thread; return updates through Tk.
         def worker():
             try:
                 out = tune(audio, rate, amount, settings[1])
@@ -1115,6 +1134,7 @@ def gui():
 
     root.bind_class("JRYTransport", "<space>", space_play_pause)
 
+    # Put the spacebar shortcut ahead of individual widget bindings.
     def install_transport_shortcut(widget):
         tags = widget.bindtags()
         widget.bindtags(
@@ -1153,6 +1173,7 @@ if __name__ == "__main__":
         import tkinter
         import sounddevice
 
+        # Check that the packaged Tk and PortAudio libraries can load.
         tkinter.Tcl()
         sounddevice.get_portaudio_version()
         rate = 44100
