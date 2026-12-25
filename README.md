@@ -44,3 +44,7 @@ The GitHub Actions workflow builds native Windows (x64), Linux (x64), and macOS 
 Run the source tests with `python -m unittest -v test_jrytune`.
 
 The pitch engine is Praat-Parselmouth (GPL-3.0-or-later), which includes Praat. See its [source and license](https://github.com/YannickJadoul/Parselmouth).
+
+## License
+
+JRYTune is distributed under the GNU General Public License v3. See LICENSE.
