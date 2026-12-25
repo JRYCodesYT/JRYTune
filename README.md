@@ -36,3 +36,11 @@ This writes `before.wav` and `after.wav` in the current directory.
 ## Dependencies
 
 NumPy, sounddevice, and [Praat-Parselmouth](https://parselmouth.readthedocs.io/). Python's built-in Tkinter provides the interface.
+
+## Desktop builds
+
+The GitHub Actions workflow builds native Windows (x64), Linux (x64), and macOS (Apple Silicon and Intel) packages. Windows/macOS builds are unsigned or ad-hoc signed; they are not notarized. Linux may require the system PortAudio library (`libportaudio2` on Debian/Ubuntu) and a compatible desktop environment.
+
+Run the source tests with `python -m unittest -v test_jrytune`.
+
+The pitch engine is Praat-Parselmouth (GPL-3.0-or-later), which includes Praat. See its [source and license](https://github.com/YannickJadoul/Parselmouth).
