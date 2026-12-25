@@ -3,6 +3,7 @@ import math
 import sys
 import threading
 import wave
+
 import numpy as np
 
 NOTES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -274,24 +275,21 @@ def gui():
     rendered_settings = None
     ratchet = RatchetSound()
     status = tk.StringVar(value="")
-    notes = tk.StringVar(value="")
 
     def label(parent, text="", font=("Segoe UI", 11), **kw):
         return tk.Label(
             parent, text=text, font=font, bg=kw.pop("bg", bg), fg=kw.pop("fg", fg), **kw
         )
 
-    def button(parent, text, command, primary=False, record=False):
-        color = "#a83e38" if record else accent if primary else "#373d42"
-        text_color = "#15212b" if primary else "#f5f2e9"
+    def button(parent, text, command):
         return tk.Button(
             parent,
             text=text,
             command=command,
-            bg=color,
-            fg=text_color,
-            activebackground="#48525a" if not primary else "#8BCBFF",
-            activeforeground=text_color,
+            bg="#373d42",
+            fg="#f5f2e9",
+            activebackground="#48525a",
+            activeforeground="#f5f2e9",
             relief="flat",
             borderwidth=0,
             padx=14,
@@ -501,7 +499,7 @@ def gui():
     controls.grid_columnconfigure(1, weight=2, uniform="knob")
     controls.grid_columnconfigure(2, weight=1, uniform="knob")
 
-    def create_knob(index, title, variable, maximum, unit, note):
+    def create_knob(index, title, variable, maximum, unit):
         canvas = tk.Canvas(
             controls,
             bg=panel,
@@ -628,8 +626,8 @@ def gui():
         canvas.configure(takefocus=True)
         return canvas
 
-    create_knob(0, "Correction", strength, 100, "%", "")
-    create_knob(2, "Retune Time", retune, 500, " ms", "")
+    create_knob(0, "Correction", strength, 100, "%")
+    create_knob(2, "Retune Time", retune, 500, " ms")
 
     # Display real detected pitch from the recording being played.
     meter = tk.Canvas(controls, bg=panel, highlightthickness=0, width=245, height=180)
@@ -798,7 +796,6 @@ def gui():
             stream.start()
             record_btn.config(text="Stop")
             status.set("Recording…")
-            notes.set("")
             current_pitch = None
             capture = stream
 
@@ -833,7 +830,6 @@ def gui():
         selected_after = False
         playback_position = 0
         status.set("")
-        notes.set("")
         draw_wave()
         update_player()
 
@@ -909,13 +905,8 @@ def gui():
         halt(True)
 
     def start_playback():
-        nonlocal \
-            play_token, \
-            current_pitch, \
-            playing, \
-            play_started, \
-            play_start_index, \
-            playback_position
+        nonlocal play_token, current_pitch, playing
+        nonlocal play_started, play_start_index, playback_position
         if busy or stream is not None:
             return
         if selected_after and rendered_settings != (strength.get(), retune.get()):
@@ -1039,7 +1030,7 @@ def gui():
         def worker():
             try:
                 out = tune(audio, rate, amount, settings[1])
-                root.after(0, lambda: complete(out, "", "", settings))
+                root.after(0, lambda: complete(out, settings))
             except Exception as e:
                 root.after(0, lambda msg=str(e): failed(msg))
 
@@ -1051,13 +1042,12 @@ def gui():
         tune_btn.config(state="normal")
         messagebox.showerror("Tuning", msg)
 
-    def complete(out, before, after, settings):
+    def complete(out, settings):
         nonlocal busy, corrected, rendered_settings, selected_after, playback_position
         rendered_settings = settings
         corrected = out
         busy = False
         tune_btn.config(state="normal")
-        notes.set("")
         status.set("")
         selected_after = True
         playback_position = 0
