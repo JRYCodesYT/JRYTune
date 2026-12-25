@@ -1,50 +1,41 @@
 # JRYTune
 
-A homemade pitch correction app built in Python because I literally can't sing.
+I made my own pitch correction app in Python because I literally can’t sing.
 
-## Run it
+## Download
 
-1. Install Python 3.11 or 3.12 with Tkinter. On Windows, the official Python installer includes Tkinter.
-2. Download the repository using **Code → Download ZIP**, then extract it.
-3. Open a terminal in the extracted folder and run:
+[**Download JRYTune**](https://github.com/JRYCodesYT/JRYTune/releases)
+
+- **Windows (x64):** download the Windows ZIP, extract it, and open `JRYTune.exe`.
+- **macOS:** choose Apple Silicon (M-series) or Intel (x64), extract the ZIP, and open `JRYTune.app`.
+- **Linux (x64):** extract the `.tar.gz` and launch `JRYTune/JRYTune`. A compatible Linux desktop and PortAudio (`libportaudio2` on Debian/Ubuntu) may be needed.
+
+The Windows and macOS packages are not officially signed or notarized. Verify the downloaded file against the release checksums.
+
+## How to use it
+
+- **Record** a vocal or **Open WAV** to import a 16-bit PCM WAV.
+- Adjust **Correction** (how far pitch moves toward the closest note) and **Retune Time** (how quickly it gets there).
+- Click **Tune**. Use **Before** and **After** to listen, spacebar to play/pause, or the timeline to seek.
+- Click **Save WAVs** to export your original and tuned recordings.
+
+Everything runs locally. No API key or cloud processing required. Best suited to one voice at a time.
+
+## Build from source
+
+For developers, install Python 3.11 or 3.12 with Tkinter, download or clone the repository, and run:
 
 ```bash
 python -m pip install -r requirements.txt
 python JRYTune.py
 ```
 
-## How to use it
+Source tests: `python -m unittest -v test_jrytune`. The desktop packaging workflow runs a native self-test on each platform.
 
-- Click **Record**, sing, and click the button again to finish. Alternatively, use **Open WAV** to load a 16-bit PCM WAV.
-- Use **Correction** to choose how strongly the pitch moves toward the nearest chromatic note, and **Retune Time** to choose how quickly it gets there.
-- Click **Tune** to process the recording.
-- Use **Before** and **After** to listen to the results. Space pauses or resumes playback. You can drag the timeline to seek.
-- **Save WAVs** saves the original and tuned audio as separate files.
+Optional Windows knob sound: place your own 16-bit PCM `ratchet.wav` next to the app.
 
-JRYTune estimates pitch and uses Praat's pitch-synchronous overlap-add resynthesis through Parselmouth to preserve recording duration. It works best with one voice or monophonic audio. It is an experimental app, not a professional vocal tuning plugin.
+## License and credits
 
-The processing is local. No API key or cloud service is needed. The optional Windows knob sound can be enabled by placing your own 16-bit PCM `ratchet.wav` next to `JRYTune.py`.
+JRYTune is licensed under GPL-3.0. See [LICENSE](LICENSE).
 
-## CLI
-
-```bash
-python JRYTune.py --file recording.wav --strength 65 --retune-ms 80
-```
-
-This writes `before.wav` and `after.wav` in the current directory.
-
-## Dependencies
-
-NumPy, sounddevice, and [Praat-Parselmouth](https://parselmouth.readthedocs.io/). Python's built-in Tkinter provides the interface.
-
-## Desktop builds
-
-The GitHub Actions workflow builds native Windows (x64), Linux (x64), and macOS (Apple Silicon and Intel) packages. Windows/macOS builds are unsigned or ad-hoc signed; they are not notarized. Linux may require the system PortAudio library (`libportaudio2` on Debian/Ubuntu) and a compatible desktop environment.
-
-Run the source tests with `python -m unittest -v test_jrytune`.
-
-The pitch engine is Praat-Parselmouth (GPL-3.0-or-later), which includes Praat. See its [source and license](https://github.com/YannickJadoul/Parselmouth).
-
-## License
-
-JRYTune is distributed under the GNU General Public License v3. See LICENSE.
+The app uses NumPy, sounddevice, Tkinter and the [Praat-Parselmouth](https://github.com/YannickJadoul/Parselmouth) pitch engine (GPL-3.0-or-later), which includes Praat. JRYTune uses pitch-synchronous overlap-add to preserve the duration of the original recording.
