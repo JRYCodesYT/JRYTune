@@ -2,6 +2,11 @@ name: Build desktop apps
 
 on:
   workflow_dispatch:
+    inputs:
+      prepare_release:
+        description: Create a draft release after the builds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +54,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   draft-release:
+    if: inputs.prepare_release
     needs: build
     runs-on: ubuntu-22.04
     timeout-minutes: 5
