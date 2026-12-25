@@ -8,8 +8,6 @@ permissions:
 
 jobs:
   build:
-    # Public standard runners avoid consuming private Actions minutes.
-    if: ${{ github.event.repository.private == false }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -49,4 +47,39 @@ jobs:
             packages/*.zip
             packages/*.tar.gz
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
+  draft-release:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: JRYTune-*
+          path: packages
+          merge-multiple: true
+      - name: Include exact pitch-engine source
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          with urllib.request.urlopen("https://pypi.org/pypi/praat-parselmouth/0.4.7/json") as response:
+              metadata = json.load(response)
+          source = next(x for x in metadata["urls"] if x["packagetype"] == "sdist")
+          assert source["url"].startswith("https://files.pythonhosted.org/")
+          with urllib.request.urlopen(source["url"]) as response:
+              data = response.read()
+          assert hashlib.sha256(data).hexdigest() == source["digests"]["sha256"]
+          pathlib.Path("packages", source["filename"]).write_bytes(data)
+          PY
+          cp LICENSE packages/LICENSE.txt
+          (cd packages && sha256sum * > SHA256SUMS.txt)
+      - name: Prepare draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0 packages/* --draft --target "${{ github.sha }}" --title "JRYTune v0.1.0" --notes "First desktop build of JRYTune. Windows x64, Linux x64, macOS Intel and Apple Silicon. These builds are not officially signed or notarized. Source code and GPL-3.0 license included; the exact Praat-Parselmouth source is attached separately."
