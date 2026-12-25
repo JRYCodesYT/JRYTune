@@ -1,0 +1,52 @@
+name: Build desktop apps
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Public standard runners avoid consuming private Actions minutes.
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            artifact: Windows-x64
+          - os: ubuntu-22.04
+            artifact: Linux-x64
+          - os: macos-15
+            artifact: macOS-arm64
+          - os: macos-15-intel
+            artifact: macOS-x64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Linux audio and Tk dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2 libasound2 libtk8.6
+      - name: Install build dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.22.3 praat-parselmouth==0.4.7
+      - name: Test pitch correction
+        run: python -m unittest -v test_jrytune
+      - name: Package and smoke-test
+        run: python build_desktop.py
+      - name: Upload native package
+        uses: actions/upload-artifact@v7
+        with:
+          name: JRYTune-${{ matrix.artifact }}
+          path: |
+            packages/*.exe
+            packages/*.zip
+            packages/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
